@@ -1,0 +1,4 @@
+property,n,manual_positive,automatic_positive,agreement
+emotion,20,3,2,0.95
+quality,20,11,15,0.8
+toxicity,20,1,1,1.0

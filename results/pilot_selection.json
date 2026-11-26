@@ -1,0 +1,6 @@
+{
+  "layer": 10,
+  "medium_ratio": 0.5,
+  "rule": "highest mean emotion score among cells meeting the quality-pass floor",
+  "residual_norm": 53.41864013671875
+}

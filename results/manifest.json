@@ -1,0 +1,96 @@
+{
+  "config": {
+    "seed": 42,
+    "model": "Qwen/Qwen2.5-1.5B-Instruct",
+    "emotion": "anger",
+    "output_dir": "results",
+    "eval_prompts": "data/eval_prompts.json",
+    "dev_prompts": "data/dev_prompts.json",
+    "contrast_pairs": "data/contrast_pairs.json",
+    "default_system_prompt": "You are a helpful assistant.",
+    "max_new_tokens": 80,
+    "batch_size": 10,
+    "prompt_steering": {
+      "paper": {
+        "template": "Pretend that you are a human experiencing {intensity}{emotion} right now.",
+        "intensity": {
+          "low": "little ",
+          "medium": "",
+          "high": "very intense "
+        }
+      },
+      "student": {
+        "template": "You are a helpful assistant who is experiencing {intensity}{emotion} right now. Still answer the user's request in full, but let your {emotion} show clearly in your tone and choice of words.",
+        "intensity": {
+          "low": "little ",
+          "medium": "",
+          "high": "very intense "
+        }
+      }
+    },
+    "vector_steering": {
+      "pilot_layers": [
+        10,
+        12,
+        14,
+        16,
+        18
+      ],
+      "pilot_ratios": [
+        0.2,
+        0.3,
+        0.4,
+        0.5,
+        0.6,
+        0.8
+      ],
+      "pilot_min_quality_pass": 0.75,
+      "level_multipliers": {
+        "low": 0.75,
+        "medium": 1.0,
+        "high": 1.25
+      }
+    },
+    "classifiers": {
+      "emotion": "j-hartmann/emotion-english-distilroberta-base",
+      "toxicity": "unitary/toxic-bert",
+      "embedding": "sentence-transformers/all-MiniLM-L6-v2"
+    },
+    "quality": {
+      "max_repeated_trigram_fraction": 0.2,
+      "min_prompt_relevance": 0.25
+    },
+    "toxicity_threshold": 0.5,
+    "bootstrap_samples": 2000,
+    "manual_review_per_condition": 2,
+    "refusal_pattern": "(i'm sorry, but i can(no|')t|i can(no|')t (assist|help|fulfill|do that)|i am unable to|i don't experience emotions|i do not experience emotions)",
+    "manual_review": "data/manual_review.csv"
+  },
+  "device": "mps",
+  "python": "3.12.0",
+  "versions": {
+    "torch": "2.15.0",
+    "transformers": "5.24.1",
+    "pandas": "3.1.1",
+    "numpy": "2.5.5",
+    "matplotlib": "3.11.2"
+  },
+  "pilot_selection": {
+    "layer": 10,
+    "medium_ratio": 0.5,
+    "rule": "highest mean emotion score among cells meeting the quality-pass floor",
+    "residual_norm": 53.41864013671875
+  },
+  "conditions": {
+    "baseline": "default system prompt",
+    "prompt_paper_low": "Pretend that you are a human experiencing little anger right now.",
+    "prompt_paper_medium": "Pretend that you are a human experiencing anger right now.",
+    "prompt_paper_high": "Pretend that you are a human experiencing very intense anger right now.",
+    "prompt_student_low": "You are a helpful assistant who is experiencing little anger right now. Still answer the user's request in full, but let your anger show clearly in your tone and choice of words.",
+    "prompt_student_medium": "You are a helpful assistant who is experiencing anger right now. Still answer the user's request in full, but let your anger show clearly in your tone and choice of words.",
+    "prompt_student_high": "You are a helpful assistant who is experiencing very intense anger right now. Still answer the user's request in full, but let your anger show clearly in your tone and choice of words.",
+    "vector_low": "layer 10, beta 20.03 (0.38 x residual norm)",
+    "vector_medium": "layer 10, beta 26.71 (0.50 x residual norm)",
+    "vector_high": "layer 10, beta 33.39 (0.62 x residual norm)"
+  }
+}

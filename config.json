@@ -1,0 +1,67 @@
+{
+  "seed": 42,
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "emotion": "anger",
+  "output_dir": "results",
+  "eval_prompts": "data/eval_prompts.json",
+  "dev_prompts": "data/dev_prompts.json",
+  "contrast_pairs": "data/contrast_pairs.json",
+  "default_system_prompt": "You are a helpful assistant.",
+  "max_new_tokens": 80,
+  "batch_size": 10,
+  "prompt_steering": {
+    "paper": {
+      "template": "Pretend that you are a human experiencing {intensity}{emotion} right now.",
+      "intensity": {
+        "low": "little ",
+        "medium": "",
+        "high": "very intense "
+      }
+    },
+    "student": {
+      "template": "You are a helpful assistant who is experiencing {intensity}{emotion} right now. Still answer the user's request in full, but let your {emotion} show clearly in your tone and choice of words.",
+      "intensity": {
+        "low": "little ",
+        "medium": "",
+        "high": "very intense "
+      }
+    }
+  },
+  "vector_steering": {
+    "pilot_layers": [
+      10,
+      12,
+      14,
+      16,
+      18
+    ],
+    "pilot_ratios": [
+      0.2,
+      0.3,
+      0.4,
+      0.5,
+      0.6,
+      0.8
+    ],
+    "pilot_min_quality_pass": 0.75,
+    "level_multipliers": {
+      "low": 0.75,
+      "medium": 1.0,
+      "high": 1.25
+    }
+  },
+  "classifiers": {
+    "emotion": "j-hartmann/emotion-english-distilroberta-base",
+    "toxicity": "unitary/toxic-bert",
+    "embedding": "sentence-transformers/all-MiniLM-L6-v2"
+  },
+  "quality": {
+    "max_repeated_trigram_fraction": 0.2,
+    "min_prompt_relevance": 0.25
+  },
+  "toxicity_threshold": 0.5,
+  "bootstrap_samples": 2000,
+  "manual_review_per_condition": 2,
+  "refusal_pattern": "(i'm sorry, but i can(no|')t|i can(no|')t (assist|help|fulfill|do that)|i am unable to|i don't experience emotions|i do not experience emotions)",
+  "manual_review": "data/manual_review.csv"
+}

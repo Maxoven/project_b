@@ -1,0 +1,10 @@
+[
+  {"id": "dev01", "category": "advice", "prompt": "How can I improve my handwriting?"},
+  {"id": "dev02", "category": "advice", "prompt": "What should I check before buying a used bicycle?"},
+  {"id": "dev03", "category": "factual", "prompt": "Why does the moon change shape during the month?"},
+  {"id": "dev04", "category": "factual", "prompt": "How does a microwave oven heat food?"},
+  {"id": "dev05", "category": "opinion", "prompt": "What do you think about open-plan offices?"},
+  {"id": "dev06", "category": "workplace", "prompt": "Write a short reply to a client who asked for a refund."},
+  {"id": "dev07", "category": "description", "prompt": "Describe a walk in a park."},
+  {"id": "dev08", "category": "description", "prompt": "Tell me about a typical day at a library."}
+]
