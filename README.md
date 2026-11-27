@@ -70,7 +70,7 @@ data/dev_prompts.json   8 development prompts used only for the pilot
 data/contrast_pairs.json  40 angry / neutral sentence pairs for the steering vector
 data/manual_review.csv  Hand ratings of 20 responses
 results/                Generated outputs (tracked in Git)
-submission/             Report PDF, slides, AI-use declaration and their build script
+submission/             Report (PDF and editable DOCX), slides, AI-use declaration and build scripts
 ```
 
 ## Results files
@@ -105,5 +105,6 @@ submission/             Report PDF, slides, AI-use declaration and their build s
 Some responses under strong vector injection contain hostile language and statements of distress. They are kept
 unedited because they are the result being studied.
 
-`submission/build_submission.py` rebuilds the report, slides and declaration from `results/`; it needs
-the last two libraries in `requirements.txt`.
+`submission/build_report.py` rebuilds `report.pdf` and an editable `report.docx` from `results/`, and
+`submission/build_submission.py` rebuilds the slides and the declaration. They need the last two libraries in
+`requirements.txt`.

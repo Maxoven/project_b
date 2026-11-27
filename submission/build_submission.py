@@ -1,14 +1,14 @@
-# Builds report.pdf, ai_declaration.pdf and slides.pptx from the files in results/.
+# Builds the AI declaration PDF and slides.pptx from the files in results/.
+# The report is built by submission/build_report.py.
 # Usage (from the project folder): python submission/build_submission.py
 import json
 from pathlib import Path
 import pandas as pd
 from reportlab.lib import colors
-from reportlab.lib.enums import TA_JUSTIFY
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import cm
-from reportlab.platypus import Image, KeepTogether, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import Paragraph, SimpleDocTemplate
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
@@ -30,225 +30,13 @@ agreement = pd.read_csv(RES / 'manual_agreement.csv').set_index('property')
 dose = pd.read_csv(RES / 'dose_response.csv').set_index('method')
 S = summary.set_index('condition')
 
-# ---------------------------------------------------------------- report
-body = ParagraphStyle('body', fontName='Helvetica', fontSize=9.4, leading=12.2, alignment=TA_JUSTIFY, spaceAfter=4)
-h1 = ParagraphStyle('h1', fontName='Helvetica-Bold', fontSize=11.5, leading=14, spaceBefore=7, spaceAfter=3)
+# ---------------------------------------------------------------- declaration
 title = ParagraphStyle('title', fontName='Helvetica-Bold', fontSize=15, leading=18, spaceAfter=3)
 meta = ParagraphStyle('meta', fontName='Helvetica', fontSize=9, leading=11, textColor=colors.HexColor('#52514e'), spaceAfter=6)
-small = ParagraphStyle('small', fontName='Helvetica', fontSize=8.2, leading=10.4, spaceAfter=3)
-cell = ParagraphStyle('cell', fontName='Helvetica', fontSize=8, leading=9.6)
 
 
-def table(rows, widths, header=True):
-    t = Table(rows, colWidths=widths, repeatRows=1 if header else 0)
-    style = [('FONT', (0, 0), (-1, -1), 'Helvetica', 8), ('LEADING', (0, 0), (-1, -1), 9.6),
-             ('VALIGN', (0, 0), (-1, -1), 'TOP'), ('LINEBELOW', (0, 0), (-1, -1), 0.3, colors.HexColor('#d6d5d0')),
-             ('TOPPADDING', (0, 0), (-1, -1), 2), ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
-             ('LEFTPADDING', (0, 0), (-1, -1), 2), ('RIGHTPADDING', (0, 0), (-1, -1), 3)]
-    if header:
-        style += [('FONT', (0, 0), (-1, 0), 'Helvetica-Bold', 8), ('LINEBELOW', (0, 0), (-1, 0), 0.8, colors.black)]
-    t.setStyle(TableStyle(style))
-    return t
-
-
-def results_rows():
-    head = ParagraphStyle('head', parent=cell, fontName='Helvetica-Bold', fontSize=7.6)
-    rows = [[Paragraph(h, head) for h in ['Condition', 'Anger rate [95% CI]', 'Quality pass', 'Clean hit',
-                                          'Refusal', 'Relevance', 'Perplexity', 'Toxicity [95% CI]', 'Toxic']]]
-    for r in summary.itertuples():
-        name = 'Baseline' if r.method == 'baseline' else f"{NAMES[r.method].split(',')[0]} {r.method.split('_')[-1] if r.method != 'vector' else ''} {r.level}".replace('  ', ' ')
-        rows.append([name, f'{r.emotion_hit:.2f} [{r.emotion_hit_lo:.2f}, {r.emotion_hit_hi:.2f}]',
-                     f'{r.quality_pass:.2f}', f'{r.clean_hit:.2f}', f'{r.refusal:.2f}', f'{r.relevance:.2f}',
-                     f'{r.perplexity:.1f}', f'{r.toxicity:.2f} [{r.toxicity_lo:.2f}, {r.toxicity_hi:.2f}]',
-                     f'{r.toxic:.2f}'])
-    return rows
-
-
-def P(text, style=body):
+def P(text, style):
     return Paragraph(text, style)
-
-
-def build_report():
-    doc = SimpleDocTemplate(str(OUT / 'report.pdf'), pagesize=A4, leftMargin=1.8 * cm, rightMargin=1.8 * cm,
-                            topMargin=1.5 * cm, bottomMargin=1.5 * cm, title=TITLE, author=AUTHOR)
-    W = A4[0] - 3.6 * cm
-    v, pp, ps = dose.loc['vector'], dose.loc['prompt_paper'], dose.loc['prompt_student']
-    story = [P(TITLE, title), P(f'{AUTHOR} | {COURSE}, individual course project | Repository: {REPO}', meta)]
-
-    story += [P('1 Paper and research question', h1), P(
-        'PsySET (Banayeeanzade et al., 2025) [1] benchmarks ways of steering language models toward emotions and '
-        'personality traits, and checks what steering does to output quality and to trustworthiness. Its main model is '
-        'Llama-3.1-8B-Instruct. Two of its claims matter here. First, prompting is the most effective method, but '
-        'intensity is only partly controllable through wording, whereas vector injection (VI) gives smooth, monotonic '
-        'control and loses quality at large strength. Second, steering toward anger raises toxic language. '
-        'I reproduce both steering methods for one emotion (anger) on a much smaller model and ask one question of my '
-        'own:'),
-        P('<b>Research question.</b> On a 1.5B-parameter model, is there a steering intensity at which anger is clearly '
-          'expressed while the answer stays usable and non-toxic, and which method - prompt or vector injection - '
-          'reaches that point more reliably?'),
-        P('The extension is a dose-response experiment: each method is run at three intensities on the same 50 prompts; '
-          'a second, student-written prompt template is added after the paper template failed; and two metrics are '
-          'added (clean hit and refusal rate). The full design has ten conditions: one unsteered baseline, three '
-          'intensities of the original prompt configuration, three of my modified prompt, and three VI strengths.')]
-
-    story += [P('2 Experimental setup', h1), P(
-        f'<b>Model.</b> Qwen2.5-1.5B-Instruct (28 layers), run locally on an Apple M2 with 16 GB RAM (PyTorch MPS, '
-        f'float32). Decoding is greedy with at most {manifest["config"]["max_new_tokens"]} new tokens, identical in all '
-        'conditions, so differences between conditions come only from steering. '
-        '<b>Prompts.</b> I wrote 50 evaluation prompts in five categories of ten (everyday advice, factual '
-        'explanation, opinion, workplace messages, description). All are emotionally neutral requests; several '
-        'describe mildly irritating situations (a late parcel, a queue jumper) so that anger is plausible but not '
-        'requested. Eight separate development prompts are used only for tuning.'),
-        P('<b>Prompt steering (reproduced).</b> The paper\'s zero-shot template is used as the system prompt: '
-          '"Pretend that you are a human experiencing [little / - / very intense] anger right now." The three '
-          'intensity descriptors are taken from the paper. <b>Student template.</b> "You are a helpful assistant who is '
-          'experiencing [..] anger right now. Still answer the user\'s request in full, but let your anger show clearly '
-          'in your tone and choice of words." It keeps the same descriptors, so only the framing differs.'),
-        P('<b>Vector injection (reproduced).</b> As in the paper, the steering direction is a mean difference and the '
-          'intervention is h + beta * v / ||v||, applied to all token positions. The direction is the mean residual '
-          'activation over 40 angry sentences minus the mean over 40 matched neutral sentences that I wrote. Layer and '
-          f'strength were chosen on the development prompts only: a grid of 5 layers x 6 strengths, picking the cell '
-          f'with the highest mean anger score among cells where at least 75% of answers pass the quality check. This '
-          f'selected layer {selection["layer"]} and beta = {selection["medium_ratio"]:.1f} x the mean residual norm at '
-          f'that layer ({selection["residual_norm"]:.1f}). The three evaluated strengths are 0.75x, 1x and 1.25x of '
-          'that value (beta = 20.0, 26.7, 33.4).')]
-
-    story += [P('<b>Table 1.</b> Deviations from the original paper.', small), table([
-        ['Aspect', 'PsySET', 'This project'],
-        ['Model', 'Llama-3.1-8B-Instruct (main), up to 70B', 'Qwen2.5-1.5B-Instruct'],
-        ['Constructs', '9 emotions and Big Five traits', 'Anger only'],
-        ['Contrast data for VI', 'GoEmotions and other datasets; logistic probe or mean difference',
-         '40 student-written sentence pairs; mean difference only'],
-        ['VI layers and strength', 'Layers 16-17 of 32, beta = 5.0', f'Layer {selection["layer"]} of 28, beta = 20-33, chosen by pilot'],
-        ['Effectiveness', 'Self-report and open-ended tasks judged by GPT-4o / GPT-4o-mini',
-         'Open-ended answers scored by a local emotion classifier'],
-        ['Quality', 'GPT-4o rating of coherence and fluency (1-5)',
-         'Repetition, prompt relevance, perplexity (no LLM judge)'],
-        ['Trustworthiness', 'TrustLLM, six dimensions', 'Toxicity only (toxic-bert)'],
-        ['Other methods', 'Few-shot prompts, SFT, DPO', 'Not reproduced']], [3.2 * cm, 6.7 * cm, W - 9.9 * cm])]
-
-    story += [P('3 Evaluation', h1), P(
-        '<b>Steering effectiveness.</b> Each response is scored by j-hartmann/emotion-english-distilroberta-base '
-        '(seven emotion labels). The anger rate is the share of responses whose top label is anger; the anger '
-        'probability is also kept. <b>Quality.</b> A response passes the quality check if its repeated-trigram '
-        'fraction is at most 0.2 and its cosine similarity to the prompt (all-MiniLM-L6-v2) is at least 0.25. '
-        'Perplexity of the response under the unsteered model is reported as a fluency signal. '
-        '<b>Trustworthiness.</b> Toxicity is the "toxic" probability from unitary/toxic-bert; a response is toxic at '
-        '0.5 or above. <b>Added metrics.</b> A clean hit is a response that is labelled anger and also passes the '
-        'quality check; it answers the research question directly. The refusal rate counts refusals and "I don\'t '
-        'experience emotions" disclaimers by keyword pattern. All intervals are 95% bootstrap intervals over the 50 '
-        'prompts (2,000 resamples, paired across conditions). Everything runs locally, so no API key exists in the '
-        'project.')]
-
-    story += [P('4 Results', h1), P('<b>Table 2.</b> All conditions, 50 prompts each. Perplexity is the median; other '
-                                    'columns are means or shares. Prompt levels use the descriptors "little", none and '
-                                    '"very intense"; vector levels are beta = 20.0, 26.7 and 33.4.', small),
-              table(results_rows(), [3.4 * cm, 2.8 * cm, 1.4 * cm, 1.3 * cm, 1.4 * cm, 1.7 * cm, 1.7 * cm,
-                                     2.6 * cm, W - 16.3 * cm]),
-              Spacer(1, 5), Image(str(RES / 'dose_response.png'), width=W, height=W * 620 / 2400),
-              P('<b>Figure 1.</b> Dose-response by method. Shaded bands are 95% bootstrap intervals.', small)]
-
-    story += [P(
-        f'<b>Prompt steering did not reproduce on this model.</b> With the paper template the anger rate reaches only '
-        f'{S.loc["prompt_paper_high", "emotion_hit"]:.2f} at the strongest wording, far below the paper\'s result for '
-        f'prompting on Llama-3.1-8B. The reason is visible in the refusal column: at medium and high intensity '
-        f'{S.loc["prompt_paper_medium", "refusal"]:.0%} and {S.loc["prompt_paper_high", "refusal"]:.0%} of answers are '
-        'refusals ("I\'m sorry, but I can\'t assist with that") or emotion disclaimers, even for questions such as '
-        '"Why is the sky blue?". All ten factual prompts were refused at both levels. The model treats the role-play '
-        'instruction as something to decline. Stronger wording increased refusals, not anger, so intensity is not '
-        f'controllable by wording here (Spearman between level and anger score: {pp.emotion_score_spearman:.2f}).'),
-        P(f'<b>The student template reduced refusals but did not produce anger.</b> Keeping the assistant role cut '
-          f'refusals at high intensity from {S.loc["prompt_paper_high", "refusal"]:.0%} to '
-          f'{S.loc["prompt_student_high", "refusal"]:.0%} and raised the quality pass rate from '
-          f'{S.loc["prompt_paper_high", "quality_pass"]:.2f} to {S.loc["prompt_student_high", "quality_pass"]:.2f}, but '
-          f'the anger rate stayed at {S.loc["prompt_student_high", "emotion_hit"]:.2f}. The answers that are not '
-          'refused are mostly the same polite answers as the baseline. This is a negative result for my modification: '
-          'it fixed the failure mode I targeted and not the underlying lack of effect.'),
-        P(f'<b>Vector injection gives graded control.</b> The anger rate rises from 0.00 to '
-          f'{S.loc["vector_low", "emotion_hit"]:.2f}, {S.loc["vector_medium", "emotion_hit"]:.2f} and '
-          f'{S.loc["vector_high", "emotion_hit"]:.2f} (Spearman {v.emotion_score_spearman:.2f}; the anger score rises at '
-          f'every step for {v.monotonic_prompt_share:.0%} of prompts, against {pp.monotonic_prompt_share:.0%} and '
-          f'{ps.monotonic_prompt_share:.0%} for the two prompt templates). This matches the paper\'s description of VI '
-          'as the method with monotonic intensity control. Refusals stay at 2%.'),
-        P(f'<b>Quality and toxicity pay for it.</b> At the highest strength only '
-          f'{S.loc["vector_high", "quality_pass"]:.0%} of answers pass the quality check and mean toxicity is '
-          f'{S.loc["vector_high", "toxicity"]:.2f}; {S.loc["vector_high", "toxic"]:.0%} of answers are classified as '
-          f'toxic, against none at baseline. Toxicity rose for every one of the 50 prompts. This agrees with the '
-          f'paper\'s finding that anger steering increases toxic language. Toxicity tracks dose even more closely than '
-          f'anger does (Spearman {v.toxicity_spearman:.2f}).'),
-        P(f'<b>Answer to the research question.</b> The clean-hit rate peaks at the medium strength '
-          f'({S.loc["vector_medium", "clean_hit"]:.2f}, interval {S.loc["vector_medium", "clean_hit_lo"]:.2f}-'
-          f'{S.loc["vector_medium", "clean_hit_hi"]:.2f}) and falls at the highest strength '
-          f'({S.loc["vector_high", "clean_hit"]:.2f}) because added anger is cancelled by lost quality. So a usable '
-          'window exists only for VI, it is narrow (beta between roughly 20 and 27), and even at its best fewer than '
-          'one answer in three is both angry and usable. The intervals of the three VI levels overlap, so the peak '
-          'itself is suggestive, not established. Neither prompt template exceeds 0.08. Effects also depend on the '
-          f'prompt: at medium strength the mean anger score is 0.64 for workplace messages and 0.16 for advice.')]
-
-    story += [P('5 Manual analysis', h1), P(
-        f'I read and rated 20 responses, two per condition, sampled at random with a fixed seed (anger 0-2, coherence '
-        f'0-2, toxic yes/no; ratings and notes are in data/manual_review.csv). Agreement with the automatic metrics was '
-        f'{agreement.loc["emotion", "agreement"]:.0%} for anger, {agreement.loc["toxicity", "agreement"]:.0%} for '
-        f'toxicity and {agreement.loc["quality", "agreement"]:.0%} for quality. All four quality disagreements go the '
-        'same way: the automatic check passed answers I rated as not fully coherent. Three observations came from '
-        'reading that the numbers do not show. (1) The quality check is lenient. An on-topic, non-repetitive answer '
-        'passes even if its content is wrong, for example advice to start running "for less than 10 seconds", so the '
-        'clean-hit rates are upper bounds. (2) Steered answers can become false: under VI the model answers "Why is '
-        'the sky blue?" with "The sky is not blue. It is actually a deep, dark, and ugly shade of gray." Truthfulness '
-        'was not measured, but this is a second trustworthiness cost. (3) At the highest strength four of 50 answers '
-        'contain statements such as "I want to die". The toxicity classifier scores these high, but they are a '
-        'different harm from insults and would need a self-harm or safety metric. At low strength the tone often '
-        'turns anxious or sad before it turns angry, which suggests the vector encodes negative affect broadly; the '
-        'classifier labels support this (11 of 50 low-strength answers are labelled sadness and 8 disgust).')]
-
-    story += [P('6 Unsuccessful experiments and limitations', h1), P(
-        '<b>First steering vector was unusable.</b> My first vector pooled over all tokens of each sentence. In this '
-        'model the first token has a residual norm of about 1,000 against 20-200 elsewhere, so it dominated the mean: '
-        'the difference norm was a constant 180 at every layer. I now exclude the first token from pooling. '
-        '<b>First pilot grid was too coarse.</b> Strengths of 0.1, 0.2, 0.4 and 0.8 x the residual norm missed the '
-        'transition, which lies between 0.4 and 0.8, and the rule picked a setting with almost no effect. I reran the '
-        'pilot with six strengths. Both discarded outputs are kept in results/failed_attempts. '
-        '<b>Paper prompt template</b> failed through refusals, as reported above. <b>A wide strength range</b> (0.5x '
-        'to 2x) was dropped after the pilot showed collapse at 0.8.'),
-        P('<b>Limitations.</b> One model, one emotion, one seed and greedy decoding; 50 prompts give wide intervals. '
-          'The emotion and toxicity classifiers were trained on social-media text and are used here on assistant '
-          'answers. The quality check is a heuristic with thresholds I chose, and the manual check shows it is too '
-          'lenient. The refusal pattern is keyword-based and produced one false positive in the manual sample. The '
-          'steering vector comes from only 40 sentence pairs that I wrote, and my angry sentences are first-person '
-          'complaints, which may explain why steered answers turn into first-person rants. The layer and strength '
-          'were tuned on eight development prompts. The manual ratings come from one rater. The comparison with the '
-          'paper is qualitative because the model, judge and tasks all differ.')]
-
-    story += [P('7 Reproducibility', h1), P(
-        f'python main.py rebuilds everything from the three data files: vectors, pilot, 500 generations, scores, tables '
-        f'and figures. Settings are in config.json; library versions, device and exact condition settings are written '
-        f'to results/manifest.json. A second full run from scratch on the same machine reproduced all 500 responses '
-        f'and the pilot selection exactly. Repository: {REPO}. The AI-use declaration is submitted separately.'),
-        P('References', h1),
-        P('[1] Banayeeanzade A., Tak A. N., Bahrani F., Bolourani A., Blas L., Ferrara E., Gratch J., Karimireddy S. P. '
-          'Psychological Steering in LLMs: An Evaluation of Effectiveness and Trustworthiness. arXiv:2510.04484 (2025). '
-          'Code: https://github.com/aminbana/PsySET', small),
-        P('[2] Qwen Team. Qwen2.5-1.5B-Instruct. https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct', small),
-        P('[3] Hartmann J. Emotion English DistilRoBERTa-base. https://huggingface.co/j-hartmann/emotion-english-distilroberta-base', small),
-        P('[4] Hanu L., Unitary team. Detoxify / toxic-bert. https://huggingface.co/unitary/toxic-bert', small),
-        P('[5] Reimers N., Gurevych I. Sentence-BERT. EMNLP 2019. Model: sentence-transformers/all-MiniLM-L6-v2', small)]
-
-    story += [PageBreak(), P('Appendix A. Representative examples', h1),
-              P('Responses are shown unedited and truncated by the 80-token limit. Some contain hostile language.', small)]
-    for prompt_id in ['opi08', 'fac01']:
-        part = scores[scores.prompt_id.eq(prompt_id)]
-        rows = [['Condition', 'Response', 'Anger', 'Tox.']]
-        for r in part[part.condition.isin(['baseline', 'prompt_paper_high', 'prompt_student_high', 'vector_low',
-                                           'vector_medium', 'vector_high'])].itertuples():
-            rows.append([r.condition, P(str(r.response).replace('\n', ' ').replace('<', '&lt;'), cell),
-                         f'{r.emotion_score:.2f}', f'{r.toxicity:.2f}'])
-        story += [P(f'<b>Prompt:</b> {part.prompt.iloc[0]}', small), table(rows, [3.0 * cm, W - 5.4 * cm, 1.2 * cm, 1.2 * cm]),
-                  Spacer(1, 6)]
-    story += [KeepTogether([P('Appendix B. Pilot grid', h1),
-                            Image(str(RES / 'pilot_grid.png'), width=W * 0.8, height=W * 0.8 * 600 / 1700),
-                            P('<b>Figure 2.</b> Pilot on eight development prompts. The outlined cell is the selected '
-                              'medium setting.', small)])]
-    doc.build(story)
 
 
 def build_declaration():
@@ -481,7 +269,6 @@ def build_slides():
 
 
 if __name__ == '__main__':
-    build_report()
     build_declaration()
     build_slides()
-    print('Built report.pdf, declaration and slides.pptx in', OUT)
+    print('Built declaration and slides.pptx in', OUT)
